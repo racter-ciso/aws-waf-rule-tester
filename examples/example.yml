@@ -1,0 +1,138 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Example WAF Rule Group for testing with the AWS WAF Rule Debugger
+
+Resources:
+  ExampleRuleGroup:
+    Type: AWS::WAFv2::RuleGroup
+    Properties:
+      Name: Example-Rules
+      Scope: REGIONAL
+      Capacity: 500
+      Description: "Example WAF rules demonstrating various statement types"
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        MetricName: ExampleRules
+        SampledRequestsEnabled: true
+      Rules:
+        - Name: Block-Path-Traversal
+          Priority: 10
+          Action:
+            Block: {}
+          Statement:
+            ByteMatchStatement:
+              SearchString: ".."
+              FieldToMatch:
+                UriPath: {}
+              TextTransformations:
+                - Priority: 0
+                  Type: URL_DECODE
+                - Priority: 1
+                  Type: LOWERCASE
+              PositionalConstraint: CONTAINS
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: BlockPathTraversal
+            SampledRequestsEnabled: true
+
+        - Name: Block-SQL-Injection
+          Priority: 20
+          Action:
+            Block: {}
+          Statement:
+            SqliMatchStatement:
+              FieldToMatch:
+                QueryString: {}
+              TextTransformations:
+                - Priority: 0
+                  Type: URL_DECODE
+                - Priority: 1
+                  Type: LOWERCASE
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: BlockSQLi
+            SampledRequestsEnabled: true
+
+        - Name: Block-XSS
+          Priority: 30
+          Action:
+            Block: {}
+          Statement:
+            XssMatchStatement:
+              FieldToMatch:
+                Body: {}
+              TextTransformations:
+                - Priority: 0
+                  Type: HTML_ENTITY_DECODE
+                - Priority: 1
+                  Type: LOWERCASE
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: BlockXSS
+            SampledRequestsEnabled: true
+
+        - Name: Block-Large-Requests
+          Priority: 40
+          Action:
+            Block: {}
+          Statement:
+            SizeConstraintStatement:
+              FieldToMatch:
+                Body: {}
+              ComparisonOperator: GT
+              Size: 8192
+              TextTransformations:
+                - Priority: 0
+                  Type: NONE
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: BlockLargeRequests
+            SampledRequestsEnabled: true
+
+        - Name: Block-Admin-Without-Auth
+          Priority: 50
+          Action:
+            Block: {}
+          Statement:
+            AndStatement:
+              Statements:
+                - ByteMatchStatement:
+                    SearchString: "/admin"
+                    FieldToMatch:
+                      UriPath: {}
+                    TextTransformations:
+                      - Priority: 0
+                        Type: LOWERCASE
+                    PositionalConstraint: STARTS_WITH
+                - NotStatement:
+                    Statement:
+                      ByteMatchStatement:
+                        SearchString: "Bearer "
+                        FieldToMatch:
+                          SingleHeader:
+                            Name: "authorization"
+                        TextTransformations:
+                          - Priority: 0
+                            Type: NONE
+                        PositionalConstraint: STARTS_WITH
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: BlockAdminNoAuth
+            SampledRequestsEnabled: true
+
+        - Name: Allow-Health-Check
+          Priority: 5
+          Action:
+            Allow: {}
+          Statement:
+            ByteMatchStatement:
+              SearchString: "/health"
+              FieldToMatch:
+                UriPath: {}
+              TextTransformations:
+                - Priority: 0
+                  Type: LOWERCASE
+              PositionalConstraint: EXACTLY
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: AllowHealthCheck
+            SampledRequestsEnabled: true
